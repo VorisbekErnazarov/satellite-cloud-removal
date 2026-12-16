@@ -1,5 +1,5 @@
 .dashboard {
-  height: 100%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -8,7 +8,7 @@
 .dashboard__body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 1fr) minmax(0, 500px);
+  grid-template-columns: minmax(0, 380px) minmax(0, 1.6fr) minmax(0, 420px);
   gap: 18px;
   padding: 18px 22px 22px;
   min-height: 0;
@@ -85,3 +85,235 @@
     border: 1px solid var(--border-strong);
   }
 }
+
+/* ===== Wizard stages (01 -> 02 -> 03), full-screen per step ===== */
+
+.stage {
+  min-height: calc(100vh - var(--header-height));
+  display: flex;
+  flex-direction: column;
+  animation: stage-in 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes stage-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage { animation: none; }
+}
+
+.stage-title { margin: 0; font-size: 20px; color: var(--text-primary); }
+.stage-subtitle { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+
+.stage-back {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.stage-back:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+.stage-select__head,
+.stage-result__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 22px 6px;
+}
+
+/* --- Step 01: full-width map with floating control card --- */
+.stage-locate { position: relative; flex: 1; }
+
+.stage-locate__map {
+  position: absolute;
+  inset: 0;
+}
+
+.stage-locate__map .map-container,
+.stage-locate__map > * {
+  height: 100%;
+}
+
+.stage-locate__panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: min(400px, calc(100vw - 32px));
+  z-index: 1000; /* above the map */
+}
+
+.stage-locate__panel .dashboard__panel {
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.stage-locate__hint {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(13, 18, 21, 0.85);
+  backdrop-filter: blur(6px);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+/* --- Step 02: wide date grid --- */
+.stage-select { padding-bottom: 24px; }
+
+.stage-select__body { margin: 0 22px; }
+
+.stage-select .date-selector__grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+
+.stage-select .date-card__thumb {
+  height: 170px;
+}
+
+.date-selector__analyze {
+  margin-top: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #0d9488;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.date-selector__analyze:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--surface-hover);
+}
+
+/* --- Step 03: comparison + NDVI side by side --- */
+.stage-result { padding-bottom: 24px; }
+
+.stage-result__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 460px);
+  gap: 16px;
+  margin: 0 22px;
+  align-items: start;
+}
+
+.stage-result__comparison { min-height: 420px; }
+
+@media (max-width: 1100px) {
+  .stage-result__grid { grid-template-columns: 1fr; }
+  .stage-locate__panel { width: min(360px, calc(100vw - 32px)); }
+}
+
+/* hint sits to the RIGHT of the floating panel, not overlapping it */
+.stage-locate__hint {
+  left: auto;
+  right: 24px;
+  bottom: 40px;
+  z-index: 900;
+}
+
+.advanced-link {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.advanced-link:hover { color: var(--text-secondary); }
+
+/* Floating control card over the map: opaque, padded, elevated. */
+.stage-locate__panel .dashboard__panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+.stage-select__body,
+.stage-result__comparison,
+.stage-result__ndvi {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+/* inputs readable on the card */
+.control-panel__field input,
+.control-panel__field input:focus {
+  background: #0a0f11;
+}
+
+/* --- bulletproof floating panel sizing --- */
+.stage-locate__panel {
+  width: 400px;
+  max-width: calc(100vw - 32px);
+}
+
+.stage-locate__panel .dashboard__panel,
+.stage-locate__panel .control-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.control-panel__field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.control-panel__coords {
+  min-width: 0;
+}
+
+/* --- Step 03: full-width stacked report layout --- */
+.stage-result__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 22px 24px;
+}
+
+.stage-result__comparison {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.stage-result__ndvi {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media (max-width: 1000px) {
+  .stage-locate__hint { display: none; } /* the map itself shows the same hint */
+}
+
+.flood-example { display: block; width: calc(100% - 40px); margin: 20px 20px 0; padding: 12px 14px; border: 1px solid rgba(255, 84, 54, .5); border-radius: var(--radius-md); background: rgba(255, 84, 54, .12); color: var(--text-primary); font-family: inherit; text-align: left; cursor: pointer; }
+.flood-example:hover:not(:disabled) { background: rgba(255, 84, 54, .22); }
+.flood-example:disabled { opacity: .6; cursor: wait; }
+.flood-example strong { display: block; font-size: 14px; }
+.flood-example span { font-size: 12px; color: var(--text-secondary); }

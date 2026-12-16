@@ -49,7 +49,7 @@ class AttentionGate(nn.Module):
 
 
 class UNetAttention(nn.Module):
-    def __init__(self, in_ch: int = 15, out_ch: int = 13):
+    def __init__(self, in_ch: int = 15, out_ch: int = 13, transposed: bool = False):
         super().__init__()
 
         self.enc1 = ConvBlock(in_ch, 64)
@@ -65,23 +65,32 @@ class UNetAttention(nn.Module):
         self.att2 = AttentionGate(F_g=128,  F_l=128,  F_int=64)
         self.att1 = AttentionGate(F_g=64,   F_l=64,   F_int=32)
 
-        # Upsampling layers matching checkpoint naming convention
-        self.up4 = nn.ConvTranspose2d(1024, 512, kernel_size=2, stride=2)
+        # The team's checkpoints use two decoders: ConvTranspose2d (keys up4.weight) or
+        # bilinear Upsample + Conv2d (keys up4.1.weight). build_model() picks the right one.
+        def up(inp: int, out: int) -> nn.Module:
+            if transposed:
+                return nn.ConvTranspose2d(inp, out, kernel_size=2, stride=2)
+            return nn.Sequential(
+                nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False),
+                nn.Conv2d(inp, out, kernel_size=3, padding=1),
+            )
+
+        self.up4 = up(1024, 512)
         self.dec4 = ConvBlock(1024, 512)
 
-        self.up3 = nn.ConvTranspose2d(512, 256, kernel_size=2, stride=2)
+        self.up3 = up(512, 256)
         self.dec3 = ConvBlock(512, 256)
 
-        self.up2 = nn.ConvTranspose2d(256, 128, kernel_size=2, stride=2)
+        self.up2 = up(256, 128)
         self.dec2 = ConvBlock(256, 128)
 
-        self.up1 = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2)
+        self.up1 = up(128, 64)
         self.dec1 = ConvBlock(128, 64)
 
         self.out = nn.Conv2d(64, out_ch, kernel_size=1)
         self.sigmoid = nn.Sigmoid()
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def features(self, x: torch.Tensor) -> torch.Tensor:
         e1 = self.enc1(x)
         e2 = self.enc2(self.pool(e1))
         e3 = self.enc3(self.pool(e2))
@@ -105,4 +114,39 @@ class UNetAttention(nn.Module):
         e1 = self.att1(g=d1, x=e1)
         d1 = self.dec1(torch.cat([d1, e1], dim=1))
 
-        return self.sigmoid(self.out(d1))
+        return d1
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.sigmoid(self.out(self.features(x)))
+
+
+class TemporalUNet(UNetAttention):
+    """Optional temporal model: prior + gate * (cloudy - prior) + change.
+
+    Input = 15 bands + last clear S2 (13). An all-zero prior switches to the direct head.
+    """
+    def __init__(self, out_ch: int = 13):
+        super().__init__(in_ch=15 + out_ch, out_ch=out_ch)
+        self.change = nn.Conv2d(64, out_ch, kernel_size=1)
+        self.gate = nn.Conv2d(64, 1, kernel_size=1)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        prior = x[:, 15:]
+        features = self.features(x)
+        has_prior = (prior.abs().amax((1, 2, 3), keepdim=True) > 0).float()
+        direct = self.sigmoid(self.out(features))
+        gate = self.sigmoid(self.gate(features))
+        temporal = prior + gate * (x[:, 2:15] - prior) + self.change(features)
+        return (has_prior * temporal + (1 - has_prior) * direct).clamp(0, 1)
+
+
+def build_model(state_dict) -> UNetAttention:
+    """Build the network a checkpoint was trained with and load every layer, or raise."""
+    state = {k.replace('.up.1.', '.1.'): v for k, v in state_dict.items()}   # older training code wrapped the decoder
+    out_ch = state['out.weight'].shape[0]
+    if 'change.weight' in state:
+        model = TemporalUNet(out_ch)
+    else:
+        model = UNetAttention(state['enc1.block.0.weight'].shape[1], out_ch, transposed='up4.weight' in state)
+    model.load_state_dict(state, strict=True)
+    return model

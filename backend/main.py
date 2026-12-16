@@ -16,9 +16,12 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _gee_ready
     logger.info("Server starting...")
+    _gee_ready = False
     try:
         init_gee()
+        _gee_ready = True
     except Exception:
         logger.exception("GEE initialization failed; upload inference remains available")
     logger.info("Server ready")
@@ -26,8 +29,11 @@ async def lifespan(app: FastAPI):
     logger.info("Server shutting down")
 
 
+_gee_ready = False
+
+
 app = FastAPI(
-    title="Uzcosmos — Satellite Cloud Removal API",
+    title="Satellite Cloud Removal API",
     description=(
         "AI-powered cloud removal using Sentinel-1 (SAR) and Sentinel-2 (Optical) data fusion.\n\n"
         "**Core Endpoints:**\n"
@@ -52,7 +58,7 @@ app.include_router(router)
 @app.get("/", tags=["Health"])
 def root():
     return {
-        "service": "Uzcosmos Cloud Removal API",
+        "service": "Satellite Cloud Removal API",
         "version": "1.0.0",
         "status":  "running",
         "docs":    "/docs"
@@ -61,6 +67,19 @@ def root():
 @app.get("/health", tags=["Health"])
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/status", tags=["Health"])
+def status():
+    """Runtime capabilities: which inference mode and data source are active."""
+    from pathlib import Path
+    from services.cloud_removal_inference import MODEL_AVAILABLE
+    return {
+        "gee_ready": _gee_ready,
+        "model_mode": "neural" if MODEL_AVAILABLE else "demo_baseline",
+        "weights_path": settings.model_weights_path,
+        "weights_found": Path(settings.model_weights_path).exists(),
+    }
 
 
 if __name__ == "__main__":

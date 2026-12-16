@@ -6,7 +6,10 @@ interface DateSelectorProps {
   candidates: CandidateImage[];
   selectedId: string | null;
   onSelect: (candidate: CandidateImage) => void;
+  onAnalyze: (candidate: CandidateImage) => void;
   loading: boolean;
+  hasSearched: boolean;
+  analyzing: boolean;
 }
 
 function ThumbnailPlaceholder() {
@@ -17,7 +20,7 @@ function ThumbnailPlaceholder() {
   );
 }
 
-export function DateSelector({ candidates, selectedId, onSelect, loading }: DateSelectorProps) {
+export function DateSelector({ candidates, selectedId, onSelect, onAnalyze, loading, hasSearched, analyzing }: DateSelectorProps) {
   if (loading) {
     return (
       <div className="date-selector date-selector--empty">
@@ -30,15 +33,21 @@ export function DateSelector({ candidates, selectedId, onSelect, loading }: Date
   if (candidates.length === 0) {
     return (
       <div className="date-selector date-selector--empty">
-        <p>Select a point and date range to search Sentinel-2 imagery.</p>
+        <p>
+          {hasSearched
+            ? 'No Sentinel-2 acquisitions found for this point and range. Try widening the date range or moving the point.'
+            : 'Select a point and date range to search Sentinel-2 imagery.'}
+        </p>
       </div>
     );
   }
 
+  const selected = candidates.find((c) => c.image_id === selectedId) ?? null;
+
   return (
     <div className="date-selector">
       <p className="date-selector__count">
-        {candidates.length} Sentinel-2 image{candidates.length === 1 ? '' : 's'} found · sorted by patch cloud coverage
+        {candidates.length} Sentinel-2 image{candidates.length === 1 ? '' : 's'} found · sorted by cloud over your patch
       </p>
       <div className="date-selector__grid">
         {candidates.map((c) => {
@@ -49,6 +58,7 @@ export function DateSelector({ candidates, selectedId, onSelect, loading }: Date
               key={c.image_id}
               className={'date-card' + (active ? ' is-selected' : '')}
               onClick={() => onSelect(c)}
+              aria-pressed={active}
             >
               {c.thumbnail_url ? (
                 <img className="date-card__thumb" src={c.thumbnail_url} alt={`Sentinel-2 preview from ${c.date}`} loading="lazy" />
@@ -58,13 +68,25 @@ export function DateSelector({ candidates, selectedId, onSelect, loading }: Date
               <div className="date-card__meta">
                 <span className="date-card__date">{c.date}</span>
                 <span className={`date-card__badge date-card__badge--${severity}`}>
-                  {c.cloud_percent.toFixed(1)}% cloud in patch
+                  {c.cloud_percent.toFixed(1)}% cloud
                 </span>
               </div>
             </button>
           );
         })}
       </div>
+      <button
+        className="date-selector__analyze"
+        type="button"
+        disabled={!selected || analyzing}
+        onClick={() => selected && onAnalyze(selected)}
+      >
+        {analyzing
+          ? 'Running inference…'
+          : selected
+            ? `Analyze ${selected.date} →`
+            : 'Select a date above, then analyze'}
+      </button>
     </div>
   );
 }

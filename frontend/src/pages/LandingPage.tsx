@@ -22,9 +22,9 @@ export function LandingPage({ onStartAnalysis }: LandingPageProps) {
       <main id="top">
         <section className="landing__hero landing__container">
           <div className="landing__copy">
-            <p className="landing__eyebrow">Sentinel image comparison</p>
-            <h1>Review cloudy Sentinel‑2 imagery with a matched Sentinel‑1 input.</h1>
-            <p className="landing__lede">Select a point and date range, choose a returned Sentinel‑2 image, then compare the original image with the cloud-removal model output.</p>
+            <p className="landing__eyebrow">Crop monitoring from space, Uzbekistan</p>
+            <h1>See how your field grows, even under clouds.</h1>
+            <p className="landing__lede">Pick a field and a season. The model removes clouds from satellite images using radar and a neural network, then shows plant condition, new water on the field and the vegetation curve for the season.</p>
             <div className="landing__actions">
               <button className="landing__button landing__button--primary" type="button" onClick={onStartAnalysis}>Start analysis <span aria-hidden="true">→</span></button>
             </div>
@@ -33,9 +33,9 @@ export function LandingPage({ onStartAnalysis }: LandingPageProps) {
           <div className="landing__workflow-panel" aria-label="Application workflow overview">
             <div className="landing__panel-head"><span>Analysis workflow</span><span>01—03</span></div>
             <ol className="landing__flow">
-              <li><span className="landing__flow-number">01</span><div><strong>Select point</strong><p>Enter coordinates or select the patch centre on the map.</p></div></li>
-              <li><span className="landing__flow-number">02</span><div><strong>Select Sentinel‑2 image</strong><p>Review returned dates, previews, and patch cloud coverage.</p></div></li>
-              <li><span className="landing__flow-number">03</span><div><strong>Compare result</strong><p>View the original, model output, SAR visualization, and reference image.</p></div></li>
+              <li><span className="landing__flow-number">01</span><div><strong>Choose location</strong><p>Enter coordinates or select the patch centre on the map.</p></div></li>
+              <li><span className="landing__flow-number">02</span><div><strong>Pick a scene by date</strong><p>Review returned dates, previews, and cloud coverage.</p></div></li>
+              <li><span className="landing__flow-number">03</span><div><strong>Field report</strong><p>See the restored image, plant condition, possible flooding and the season curve.</p></div></li>
             </ol>
           </div>
         </section>

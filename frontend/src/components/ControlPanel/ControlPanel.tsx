@@ -25,6 +25,14 @@ export function ControlPanel({
 }: ControlPanelProps) {
   const [lonInput, setLonInput] = useState(point ? String(point.lon) : '');
   const [latInput, setLatInput] = useState(point ? String(point.lat) : '');
+  const [stage, setStage] = useState(0);
+
+  // Rotate search stage hints while the request is in flight.
+  useEffect(() => {
+    if (!loading) { setStage(0); return; }
+    const timer = setInterval(() => setStage((s) => (s + 1) % 3), 5000);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   useEffect(() => {
     setLonInput(point ? String(point.lon) : '');
@@ -50,23 +58,27 @@ export function ControlPanel({
         </p>
         <div className="control-panel__coords">
           <label className="control-panel__field">
-            <span>Lon</span>
+            <span>Longitude</span>
             <input
               type="number"
               step="0.000001"
+              placeholder="69.240"
               value={lonInput}
               onChange={(e) => setLonInput(e.target.value)}
               onBlur={applyCoords}
+              onKeyDown={(e) => e.key === 'Enter' && applyCoords()}
             />
           </label>
           <label className="control-panel__field">
-            <span>Lat</span>
+            <span>Latitude</span>
             <input
               type="number"
               step="0.000001"
+              placeholder="40.450"
               value={latInput}
               onChange={(e) => setLatInput(e.target.value)}
               onBlur={applyCoords}
+              onKeyDown={(e) => e.key === 'Enter' && applyCoords()}
             />
           </label>
         </div>
@@ -102,8 +114,21 @@ export function ControlPanel({
         onClick={onSearch}
         disabled={!point || loading || Boolean(dateRangeInvalid)}
       >
-        {loading ? 'Searching…' : 'Find Sentinel-2 images'}
+        {loading
+          ? 'Searching…'
+          : point
+            ? 'Find cloudy satellite images'
+            : 'Select a point on the map first'}
       </button>
+      {loading && (
+        <ol className="control-panel__stages" aria-live="polite">
+          {['Connecting to Earth Engine', 'Querying Sentinel-2 acquisitions', 'Ranking by cloud coverage'].map(
+            (label, i) => (
+              <li key={label} className={i <= stage ? 'is-active' : ''}>{label}</li>
+            ),
+          )}
+        </ol>
+      )}
     </div>
   );
 }

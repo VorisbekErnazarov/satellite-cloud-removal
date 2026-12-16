@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { AnalysisResult, UploadAnalyzeResponse } from '../../types';
+import { FieldReport } from '../FieldReport/FieldReport';
 import './ResultComparison.css';
 
 interface ResultComparisonProps {
@@ -72,7 +73,10 @@ export function ResultComparison({ result, loading, error }: ResultComparisonPro
 
   const isUpload = result.ground_truth_img === null;
   const upload = isUpload ? result as UploadAnalyzeResponse : null;
-  const warnings = upload?.metadata.warnings ?? [];
+  const warnings = [...(upload?.metadata.warnings ?? [])];
+  if (!isUpload && result.metadata.uses_prior && result.metadata.cloud_percent < 20) warnings.push('There is little cloud on this date. The model output stays close to the last clear image, so trust the Sentinel-2 input where it is clear.');
+  if (!isUpload && !result.metadata.uses_prior && result.metadata.cloud_percent > 90) warnings.push('Almost the whole patch is under cloud, so the model sees only radar. The image and the plant map are a rough guess. The flood map does not depend on the model.');
+  if (result.metadata.uses_prior && !result.prior_img) warnings.push('No earlier clear image was available, so areas under thick cloud are a rough guess from radar only.');
 
   return (
     <div className="result-comparison">
@@ -82,6 +86,8 @@ export function ResultComparison({ result, loading, error }: ResultComparisonPro
           <button type="button" onClick={() => setWarningsDismissed(true)} aria-label="Dismiss warnings">×</button>
         </div>
       )}
+      <FieldReport result={result} />
+
       <div
         className="result-comparison__frame"
         ref={containerRef}
@@ -112,7 +118,7 @@ export function ResultComparison({ result, loading, error }: ResultComparisonPro
         <span className="result-comparison__tag result-comparison__tag--right">Model output</span>
       </div>
 
-      <div className={`result-comparison__references${isUpload ? ' result-comparison__references--upload' : ''}`}>
+      <div className={`result-comparison__references`}>
         <figure>
           <img src={toDataUrl(result.sar_img)} alt="Sentinel-1 VV/VH SAR visualization" />
           <figcaption>
@@ -123,10 +129,17 @@ export function ResultComparison({ result, loading, error }: ResultComparisonPro
             </>}
           </figcaption>
         </figure>
+        {result.prior_img && <figure>
+          <img src={toDataUrl(result.prior_img)} alt="Last clear Sentinel-2 image before the cloudy date" />
+          <figcaption>
+            <strong>Last clear Sentinel-2 image</strong>
+            <span>{result.metadata.uses_prior ? 'Model input' : 'For comparison, not a model input'}{!isUpload && result.metadata.prior_date ? ` · ${result.metadata.prior_date}` : ''}</span>
+          </figcaption>
+        </figure>}
         {!isUpload && <figure>
           <img src={toDataUrl(result.ground_truth_img)} alt="Low-cloud Sentinel-2 reference image" />
           <figcaption>
-            <strong>Lowest-cloud Sentinel-2 reference found nearby</strong>
+            <strong>Reference for checking (not seen by the model)</strong>
             <span>
               {result.metadata.reference_date} · {result.metadata.reference_cloud_percent}% cloud
             </span>

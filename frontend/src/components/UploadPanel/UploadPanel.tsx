@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { UploadFiles } from '../../types';
 import './UploadPanel.css';
 
 type UploadKind = 'combined' | 'separate';
@@ -60,7 +61,7 @@ function DropField({ label, help, file, onChange }: DropFieldProps) {
 interface UploadPanelProps {
   loading: boolean;
   error: string | null;
-  onSubmit: (files: { combined?: File; sar?: File; s2?: File }) => void;
+  onSubmit: (files: UploadFiles) => void;
 }
 
 export function UploadPanel({ loading, error, onSubmit }: UploadPanelProps) {
@@ -68,16 +69,20 @@ export function UploadPanel({ loading, error, onSubmit }: UploadPanelProps) {
   const [combined, setCombined] = useState<File | null>(null);
   const [sar, setSar] = useState<File | null>(null);
   const [s2, setS2] = useState<File | null>(null);
+  const [prior, setPrior] = useState<File | null>(null);
   const valid = kind === 'combined' ? Boolean(combined) : Boolean(sar && s2);
 
   return (
     <div className="upload-panel">
       <section className="upload-panel__section">
-        <h2 className="upload-panel__title">Upload model input</h2>
-        <p className="upload-panel__hint">Use raw, non-normalized SAR dB and Sentinel-2 values. Supported formats: .npy, .tif, .tiff.</p>
+        <h2 className="upload-panel__title">Bring your own data (offline demo mode)</h2>
+        <p className="upload-panel__hint">
+          Run the model on your own preprocessed rasters — no satellite connection needed. Use raw,
+          non-normalized SAR dB and Sentinel-2 values. Supported formats: .npy, .tif, .tiff.
+        </p>
         <div className="upload-panel__switch" role="radiogroup" aria-label="Upload arrangement">
-          <button type="button" className={kind === 'combined' ? 'is-active' : ''} onClick={() => setKind('combined')}>One 15-band file</button>
-          <button type="button" className={kind === 'separate' ? 'is-active' : ''} onClick={() => setKind('separate')}>Separate SAR + S2</button>
+          <button type="button" className={kind === 'combined' ? 'is-active' : ''} onClick={() => setKind('combined')}>One combined file (15 bands)</button>
+          <button type="button" className={kind === 'separate' ? 'is-active' : ''} onClick={() => setKind('separate')}>Two files: radar + optical</button>
         </div>
       </section>
 
@@ -90,14 +95,19 @@ export function UploadPanel({ loading, error, onSubmit }: UploadPanelProps) {
         </>
       )}
 
+      <DropField label="Last clear Sentinel-2 image (optional)" help="12 or 13 raw bands of the same place, taken before the cloudy date. Used for comparison, and as a model input if the loaded model supports it." file={prior} onChange={setPrior} />
+
       {error && <p className="upload-panel__error" role="alert">{error}</p>}
       <button
         className="upload-panel__submit"
         type="button"
         disabled={!valid || loading}
-        onClick={() => onSubmit(kind === 'combined' ? { combined: combined! } : { sar: sar!, s2: s2! })}
+        onClick={() => onSubmit({
+          ...(kind === 'combined' ? { combined: combined! } : { sar: sar!, s2: s2! }),
+          prior: prior ?? undefined,
+        })}
       >
-        {loading ? 'Running inference…' : 'Run uploaded data'}
+        {loading ? 'Running inference…' : 'Run model on my files'}
       </button>
     </div>
   );
